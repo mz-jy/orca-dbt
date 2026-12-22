@@ -12,6 +12,7 @@
 import { Graph, layout, type Point } from '../vendor/dagre.esm.js'
 import type { ChangeKind, Direction, GraphNodeView, LineageGraph, QualityFlag } from '../src/protocol'
 import { CHANGE_LABELS, CHANGE_LETTERS, flagTitle, isProblem, STATUS_ICONS, svgEl, typeColor, typeLabel } from './dom'
+import { laneOrder, OTHER } from './lane-order'
 
 export type Orientation = 'LR' | 'TB'
 /** How the graph clusters its nodes: not at all, by a node property, or by a meta key (`meta:owner`). */
@@ -286,15 +287,12 @@ export class GraphView {
     const across = horizontal ? 'y' : 'x'
     const size = horizontal ? NODE_HEIGHT : NODE_WIDTH
     const gap = horizontal ? 18 : 28
-    const OTHER = '\u0000other'
     const members = new Map<string, string[]>()
     for (const node of graph.nodes) {
       const key = this.clusterOf(node) ?? OTHER
       members.set(key, [...(members.get(key) ?? []), node.id])
     }
-    // Lanes in the order dagre placed their members, nodes without a group last.
-    const firstAcross = (ids: string[]) => Math.min(...ids.map((id) => positions.get(id)![across]))
-    const order = [...members.keys()].sort((a, b) => (a === OTHER ? 1 : b === OTHER ? -1 : firstAcross(members.get(a)!) - firstAcross(members.get(b)!)))
+    const order = laneOrder(this.grouping, members, (id) => positions.get(id)![across])
 
     // Ranks in flow order; a rank holding more than STACK nodes of one lane wraps into sub-columns.
     const STACK = 8
