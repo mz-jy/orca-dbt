@@ -19,6 +19,33 @@ test('reads dbt show rows from v1 and v2 JSON logs', () => {
   }
 })
 
+test('keeps every digit of integers past 2^53, and leaves all else as it was', () => {
+  // As dbt-core 1.12.5 writes them; `list` stands for adapters that nest values.
+  const preview = String.raw`[{"big": -8526001938431947507, "huge": 170141183460469231731687303715884105727, "safe": 9007199254740991,
+    "float": 1.2345678901234568e+16, "text": "9007199254740993", "quoted": "say \"9007199254740993\": 9007199254740993, \\",
+    "list": [9007199254740993, 1.5, "a \"9007199254740993\"", {"9007199254740993": -9007199254740993}], "none": null, "yes": true}]`
+  const line = JSON.stringify({ info: { name: 'ShowNode' }, data: { preview } })
+  assert.deepEqual(showRows({ code: 0, lines: [line], stderr: '' })?.rows, [
+    [
+      { integer: '-8526001938431947507' },
+      { integer: '170141183460469231731687303715884105727' },
+      9007199254740991,
+      12345678901234568,
+      '9007199254740993',
+      'say "9007199254740993": 9007199254740993, \\',
+      String.raw`[9007199254740993,1.5,"a \"9007199254740993\"",{"9007199254740993":-9007199254740993}]`,
+      null,
+      true
+    ]
+  ])
+})
+
+test('reads a cell of megabytes of escaped text', () => {
+  const preview = JSON.stringify([{ blob: '"a'.repeat(3_000_000) }])
+  const line = JSON.stringify({ info: { name: 'ShowNode' }, data: { preview } })
+  assert.deepEqual(showRows({ code: 0, lines: [line], stderr: '' })?.rows, [[`${'"a'.repeat(250)}…`]])
+})
+
 test('tells dbt-core from Fusion', () => {
   assert.deepEqual(parseDbtVersion('Core:\n  - installed: 1.12.6\n  - latest:    1.12.7'), {
     flavor: 'core',

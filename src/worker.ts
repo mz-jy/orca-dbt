@@ -54,6 +54,7 @@ import type {
   QueryResult,
   TestResult
 } from './protocol'
+import { plainCell } from './protocol'
 import { testArgs, TestResults } from './quality'
 import { dbtCommand, dbtError, loggedTests, parseDbtVersion, runDbt, showRows, v2ParserFailed, type DbtResult } from './runner'
 import { select, SelectorError, yamlSelectors } from './selector'
@@ -1036,7 +1037,7 @@ function agentTools(orca: OrcaWorkerApi): McpTool[] {
     {
       name: 'dbt_query',
       description:
-        "Runs a query on the warehouse through the project's own dbt (`dbt show`), so with its profile and credentials, and answers with the rows: `sql` (a select; Jinja works: `select count(*) from {{ ref('orders') }}`), or the first rows of `node`, or the rows a failing test found (`test_id`).",
+        "Runs a query on the warehouse through the project's own dbt (`dbt show`), so with its profile and credentials, and answers with the rows: `sql` (a select; Jinja works: `select count(*) from {{ ref('orders') }}`), or the first rows of `node`, or the rows a failing test found (`test_id`). Integers past 2^53 come as strings, to keep every digit.",
       input: {
         properties: {
           sql: { type: 'string' },
@@ -1062,7 +1063,7 @@ function agentTools(orca: OrcaWorkerApi): McpTool[] {
         stopWith(signal, query.jobId)
         const result = await query.done
         if (!result.ok) throw new Error(result.error)
-        return { sql: query.sql, columns: result.columns, rows: result.rows, truncated: result.truncated, ms: result.ms }
+        return { sql: query.sql, columns: result.columns, rows: result.rows.map((row) => row.map(plainCell)), truncated: result.truncated, ms: result.ms }
       }
     },
     {

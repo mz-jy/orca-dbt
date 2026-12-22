@@ -50,7 +50,13 @@ export type CatalogLevel = {
   metaKeys?: string[]
 }
 
-export type QueryCell = string | number | boolean | null
+/** `integer` holds the digits of one past 2^53, which a JavaScript number would round. */
+export type QueryCell = string | number | boolean | null | { integer: string }
+
+/** A cell as text or a plain JSON value: an integer past 2^53 is its digits. */
+export function plainCell(cell: QueryCell): string | number | boolean | null {
+  return typeof cell === 'object' && cell !== null ? cell.integer : cell
+}
 
 export type QueryResult =
   | { jobId: string; ok: true; columns: string[]; rows: QueryCell[][]; truncated: boolean; ms: number }

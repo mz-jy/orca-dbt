@@ -149,7 +149,7 @@ export function v2ParserFailed(result: DbtResult): boolean {
 export function showRows(result: DbtResult): { columns: string[]; rows: QueryCell[][]; truncated: boolean } | null {
   const show = logLines(result).find((line) => line.info?.name === 'ShowNode' && typeof line.data?.preview === 'string')
   if (!show) return null
-  const records = JSON.parse(show.data!.preview!) as Record<string, unknown>[]
+  const records = parseExact(show.data!.preview!) as Record<string, unknown>[]
   const columns = show.data?.columns ?? (records.length > 0 ? Object.keys(records[0]) : [])
   const rows: QueryCell[][] = []
   let bytes = 0
@@ -162,9 +162,23 @@ export function showRows(result: DbtResult): { columns: string[]; rows: QueryCel
   return { columns, rows, truncated: false }
 }
 
+/** Starts the strings that stand in for integers past 2^53 while their JSON is parsed. */
+const INTEGER_MARK = '\0integer:'
+
+/** JSON.parse, but integers a number would round become strings: INTEGER_MARK and their digits. */
+function parseExact(json: string): unknown {
+  let inString = false
+  const exact = json.replace(/\\.|"|-?\d[\d.eE+-]*/g, (token) => {
+    if (token === '"') inString = !inString
+    return !inString && /^-?\d+$/.test(token) && !Number.isSafeInteger(Number(token)) ? JSON.stringify(INTEGER_MARK + token) : token
+  })
+  return JSON.parse(exact)
+}
+
 function cell(value: unknown): QueryCell {
   if (value === null || value === undefined) return null
   if (typeof value === 'number' || typeof value === 'boolean') return value
-  const text = typeof value === 'string' ? value : JSON.stringify(value)
+  if (typeof value === 'string' && value.startsWith(INTEGER_MARK)) return { integer: value.slice(INTEGER_MARK.length) }
+  const text = typeof value === 'string' ? value : JSON.stringify(value).replace(/"\\u0000integer:(-?\d+)"/g, '$1')
   return text.length > MAX_CELL_LENGTH ? `${text.slice(0, MAX_CELL_LENGTH)}…` : text
 }

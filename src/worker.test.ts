@@ -185,8 +185,8 @@ test('queries through the dbt command and parses through the wrapper, with the .
   assert.deepEqual(done, {
     jobId: started.jobId,
     ok: true,
-    columns: ['greeting', 'folder'],
-    rows: [['hello from .env', 'analytics']],
+    columns: ['greeting', 'folder', 'big_int'],
+    rows: [['hello from .env', 'analytics', { integer: '-8526001938431947507' }]],
     truncated: false
   })
 
@@ -317,8 +317,8 @@ test('answers agents over MCP for the workspace they name', async () => {
   const rows = await call('dbt_query', { workspace, node: 'orders' })
   assert.deepEqual([rows.sql, rows.columns, rows.rows], [
     "select * from {{ ref('shop', 'orders') }}",
-    ['greeting', 'folder'],
-    [['hello from .env', 'analytics']]
+    ['greeting', 'folder', 'big_int'],
+    [['hello from .env', 'analytics', '-8526001938431947507']]
   ])
   await worker.deactivate()
   await assert.rejects(fetch(`http://127.0.0.1:${mcpPort}/mcp`))
