@@ -14,6 +14,7 @@ import type {
   SourceFreshness,
   TestResult
 } from '../src/protocol'
+import { plainCell } from '../src/protocol'
 import { age, button, CHANGE_LABELS, changeTag, copyButton, el, emptyState, errorMessage, fill, FRESHNESS_LABELS, isProblem, plural, sectionHead, STATUS_LABELS, statusTag, swatch, typeColor, typeLabel, windowLabel } from './dom'
 import { icon } from './icons'
 import { renderMarkdown } from './markdown'
@@ -542,9 +543,11 @@ export class ModelView {
                     'tr',
                     {},
                     el('td', { class: 'row-number' }, String(index + 1)),
-                    ...row.map((value) =>
-                      el('td', { class: value === null ? 'null' : typeof value === 'number' ? 'number' : '', title: value === null ? undefined : String(value) }, value === null ? 'null' : String(value))
-                    )
+                    ...row.map((value) => {
+                      const text = String(plainCell(value))
+                      const numeric = typeof value === 'number' || (typeof value === 'object' && value !== null)
+                      return el('td', { class: value === null ? 'null' : numeric ? 'number' : '', title: value === null ? undefined : text }, text)
+                    })
                   )
                 )
               )
